@@ -1,0 +1,6 @@
+# Lets Chrome (and anything else using libusb/usbfs) open the RP2350 vendor
+# device without root. Install with:
+#   sudo cp 99-rp2350-webusb.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload-rules && sudo udevadm trigger
+# (or just unplug/replug the board after copying the file)
+SUBSYSTEMS=="usb", ATTRS{idVendor}=="cafe", ATTRS{idProduct}=="4011", MODE="0666"

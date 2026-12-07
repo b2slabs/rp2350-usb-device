@@ -1,0 +1,118 @@
+// Talks to the RP2350 vendor USB device over WebUSB.
+//
+// Protocol (plain control transfers, see firmware/src/usb_descriptors.h):
+//   bRequest 0x10 (GET_TEMP)   -> 4 bytes, little-endian float32, degrees C
+//   bRequest 0x11 (GET_RANDOM) -> wLength bytes (capped at 64) of random data
+
+const USB_VENDOR_ID = 0xcafe;
+const USB_PRODUCT_ID = 0x4011;
+
+const VENDOR_REQUEST_GET_TEMP = 0x10;
+const VENDOR_REQUEST_GET_RANDOM = 0x11;
+const RANDOM_BYTE_COUNT = 16;
+const POLL_INTERVAL_MS = 500;
+
+const connectBtn = document.getElementById('connect-btn');
+const statusEl = document.getElementById('status');
+const tempEl = document.getElementById('temp-value');
+const randomEl = document.getElementById('random-value');
+
+let device = null;
+let pollTimer = null;
+
+function setStatus(text) {
+  statusEl.textContent = text;
+}
+
+async function connect() {
+  if (!('usb' in navigator)) {
+    setStatus('WebUSB is not available in this browser. Use Chrome or Edge.');
+    return;
+  }
+
+  try {
+    device = await navigator.usb.requestDevice({
+      filters: [{ vendorId: USB_VENDOR_ID, productId: USB_PRODUCT_ID }],
+    });
+
+    await device.open();
+    if (device.configuration === null) {
+      await device.selectConfiguration(1);
+    }
+    await device.claimInterface(0);
+
+    setStatus(`Connected to ${device.productName || 'device'}.`);
+    connectBtn.textContent = 'Disconnect';
+
+    pollTimer = setInterval(pollDevice, POLL_INTERVAL_MS);
+    pollDevice();
+  } catch (err) {
+    setStatus(`Connection failed: ${err.message}`);
+  }
+}
+
+async function disconnect() {
+  if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+  if (device) {
+    try {
+      await device.close();
+    } catch (err) {
+      // already closed/disconnected, nothing to do
+    }
+    device = null;
+  }
+  setStatus('Not connected.');
+  connectBtn.textContent = 'Connect to device';
+  tempEl.textContent = '–';
+  randomEl.textContent = '–';
+}
+
+async function pollDevice() {
+  if (!device) return;
+
+  try {
+    const temp = await getTemperature();
+    tempEl.textContent = temp.toFixed(2);
+
+    const random = await getRandomBytes(RANDOM_BYTE_COUNT);
+    randomEl.textContent = bytesToHex(random);
+  } catch (err) {
+    setStatus(`Lost connection: ${err.message}`);
+    await disconnect();
+  }
+}
+
+async function getTemperature() {
+  const result = await device.controlTransferIn(
+    { requestType: 'vendor', recipient: 'device', request: VENDOR_REQUEST_GET_TEMP, value: 0, index: 0 },
+    4,
+  );
+  if (result.status !== 'ok') throw new Error('GET_TEMP transfer failed');
+  return result.data.getFloat32(0, /* littleEndian */ true);
+}
+
+async function getRandomBytes(count) {
+  const result = await device.controlTransferIn(
+    { requestType: 'vendor', recipient: 'device', request: VENDOR_REQUEST_GET_RANDOM, value: 0, index: 0 },
+    count,
+  );
+  if (result.status !== 'ok') throw new Error('GET_RANDOM transfer failed');
+  return new Uint8Array(result.data.buffer);
+}
+
+function bytesToHex(bytes) {
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join(' ');
+}
+
+connectBtn.addEventListener('click', () => {
+  if (device) {
+    disconnect();
+  } else {
+    connect();
+  }
+});
