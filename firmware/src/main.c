@@ -1,9 +1,10 @@
 // RP2350 USB vendor device demo.
 //
-// Exposes two custom vendor control requests over USB so a browser (via
-// WebUSB) can read live data straight off the chip:
+// Exposes custom vendor control requests over USB so a browser (via
+// WebUSB) can read live data straight off the chip and control it:
 //   - GET_TEMP   (0x10): on-die temperature sensor, as a float32 in degrees C
 //   - GET_RANDOM (0x11): wLength bytes from the hardware RNG
+//   - SET_LED    (0x12): sets the onboard LED on/off from wValue
 //
 // Pairs with the WebUSB site in docs/ - see README.md for build/flash/run
 // instructions and the Linux udev rule needed for permission to open the
@@ -25,6 +26,7 @@ enum {
 };
 
 static uint32_t blink_interval_ms = BLINK_NOT_MOUNTED;
+static bool led_manual_override = false;
 
 #define LANDING_PAGE_URL "b2slabs.github.io/rp2350-usb-device/"
 
@@ -71,6 +73,7 @@ void tud_mount_cb(void) {
 
 void tud_umount_cb(void) {
   blink_interval_ms = BLINK_NOT_MOUNTED;
+  led_manual_override = false;
 }
 
 void tud_suspend_cb(bool remote_wakeup_en) {
@@ -124,6 +127,11 @@ bool tud_vendor_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_control_requ
       return tud_control_xfer(rhport, request, buf, len);
     }
 
+    case VENDOR_REQUEST_SET_LED:
+      led_manual_override = true;
+      board_led_write(request->wValue != 0);
+      return tud_control_xfer(rhport, request, NULL, 0);
+
     default:
       return false; // stall unknown vendor requests
   }
@@ -147,6 +155,7 @@ static void led_blinking_task(void) {
   static uint32_t start_ms = 0;
   static bool led_state = false;
 
+  if (led_manual_override) return;
   if (board_millis() - start_ms < blink_interval_ms) return;
   start_ms += blink_interval_ms;
 

@@ -1,6 +1,20 @@
-# Lets Chrome (and anything else using libusb/usbfs) open the RP2350 vendor
-# device without root. Install with:
+# Lets Chrome/picotool (anything using libusb/usbfs) open RP-series boards
+# without root, using TAG+="uaccess" instead of a fixed MODE/PID: this grants
+# access to whichever user is logged in at the console (via systemd-logind),
+# so any future RP2350 - running whatever PID your firmware picks, or sitting
+# in BOOTSEL/PICOBOOT mode - just works, with no new rule needed per board.
+#
+# Scoped to idVendor so this stays "Raspberry Pi silicon", not "all USB":
+#   - 2e8a: Raspberry Pi's bootrom vendor ID (BOOTSEL/PICOBOOT, any chip/PID)
+#   - cafe: TinyUSB's homebrew placeholder VID (what this project's firmware,
+#     and most other TinyUSB-based hobby projects, use when running)
+#
+# On a plain Linux install:
 #   sudo cp 99-rp2350-webusb.rules /etc/udev/rules.d/
 #   sudo udevadm control --reload-rules && sudo udevadm trigger
-# (or just unplug/replug the board after copying the file)
-SUBSYSTEMS=="usb", ATTRS{idVendor}=="cafe", ATTRS{idProduct}=="4011", MODE="0666"
+#
+# On NixOS, /etc is read-only - add the two lines below to
+# services.udev.extraRules in your system configuration instead, then
+# `sudo nixos-rebuild switch`.
+SUBSYSTEMS=="usb", ATTRS{idVendor}=="2e8a", TAG+="uaccess"
+SUBSYSTEMS=="usb", ATTRS{idVendor}=="cafe", TAG+="uaccess"

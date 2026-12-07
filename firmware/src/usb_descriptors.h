@@ -13,6 +13,7 @@ enum {
 
   VENDOR_REQUEST_GET_TEMP   = 0x10, // -> 4 bytes, little-endian float, degrees C
   VENDOR_REQUEST_GET_RANDOM = 0x11, // -> wLength bytes (capped) of random data
+  VENDOR_REQUEST_SET_LED    = 0x12, // <- wValue: 0 or 1, sets onboard LED
 };
 
 // Cap on how many random bytes we'll hand back in one GET_RANDOM transfer.
