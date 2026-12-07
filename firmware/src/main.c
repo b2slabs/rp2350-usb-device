@@ -19,6 +19,11 @@
 #include "hardware/adc.h"
 #include "pico/rand.h"
 
+#include "bridge_i2c.h"
+#include "bridge_pins.h"
+#include "bridge_spi.h"
+#include "bridge_uart.h"
+
 enum {
   BLINK_NOT_MOUNTED = 250,
   BLINK_MOUNTED     = 1000,
@@ -57,9 +62,14 @@ int main(void) {
   adc_set_temp_sensor_enabled(true);
   adc_select_input(4); // channel 4 is the on-die temperature sensor
 
+  bridge_spi_init();
+  bridge_i2c_init();
+  bridge_uart_init();
+
   while (1) {
     tud_task();
     led_blinking_task();
+    bridge_uart_task();
   }
 }
 
@@ -89,18 +99,26 @@ void tud_resume_cb(void) {
 // Vendor control transfers
 //--------------------------------------------------------------------+
 
-bool tud_vendor_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_control_request_t const *request) {
-  // only act on the setup stage; just acknowledge data/ack stages
-  if (stage != CONTROL_STAGE_SETUP) return true;
+// Shared scratch buffer for the data stage of any bridge OUT request
+// (SET_PINS payload, *_CONFIG struct, SPI_XFER/I2C_WRITE bytes). Safe to
+// share: the control endpoint only ever has one transfer in flight.
+static uint8_t bridge_ctrl_buf[VENDOR_BRIDGE_CTRL_MAX_LEN];
 
+bool tud_vendor_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_control_request_t const *request) {
   if (request->bmRequestType_bit.type != TUSB_REQ_TYPE_VENDOR) return false;
+
+  // IN requests and zero-payload OUT requests are fully handled at SETUP;
+  // every other stage is just acknowledged.
+  if (stage != CONTROL_STAGE_SETUP && stage != CONTROL_STAGE_DATA) return true;
 
   switch (request->bRequest) {
     case VENDOR_REQUEST_WEBUSB:
+      if (stage != CONTROL_STAGE_SETUP) return true;
       // browser fetching the landing-page URL named in the BOS descriptor
       return tud_control_xfer(rhport, request, (void *) (uintptr_t) &desc_url, desc_url.bLength);
 
     case VENDOR_REQUEST_MICROSOFT: {
+      if (stage != CONTROL_STAGE_SETUP) return true;
       // Windows fetching the MS OS 2.0 descriptor set
       if (request->wIndex != 7) return false;
       uint16_t total_len;
@@ -109,12 +127,14 @@ bool tud_vendor_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_control_requ
     }
 
     case VENDOR_REQUEST_GET_TEMP: {
+      if (stage != CONTROL_STAGE_SETUP) return true;
       static float temp_c;
       temp_c = read_onboard_temperature_c();
       return tud_control_xfer(rhport, request, &temp_c, sizeof(temp_c));
     }
 
     case VENDOR_REQUEST_GET_RANDOM: {
+      if (stage != CONTROL_STAGE_SETUP) return true;
       static uint8_t buf[VENDOR_GET_RANDOM_MAX_LEN];
       uint16_t len = request->wLength;
       if (len > sizeof(buf)) len = sizeof(buf);
@@ -128,9 +148,100 @@ bool tud_vendor_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_control_requ
     }
 
     case VENDOR_REQUEST_SET_LED:
+      if (stage != CONTROL_STAGE_SETUP) return true;
       led_manual_override = true;
       board_led_write(request->wValue != 0);
       return tud_control_xfer(rhport, request, NULL, 0);
+
+    case VENDOR_REQUEST_SET_PINS:
+      if (stage == CONTROL_STAGE_SETUP) {
+        if (request->wLength > sizeof(bridge_ctrl_buf)) return false;
+        return tud_control_xfer(rhport, request, bridge_ctrl_buf, request->wLength);
+      }
+      // CONTROL_STAGE_DATA: bridge_ctrl_buf now holds the pin bytes.
+      switch (request->wIndex) {
+        case BRIDGE_PROTO_UART:
+          if (request->wLength != 2) return false;
+          return bridge_uart_set_pins(bridge_ctrl_buf[0], bridge_ctrl_buf[1]);
+        case BRIDGE_PROTO_I2C:
+          if (request->wLength != 2) return false;
+          return bridge_i2c_set_pins(bridge_ctrl_buf[0], bridge_ctrl_buf[1]);
+        case BRIDGE_PROTO_SPI:
+          if (request->wLength != 4) return false;
+          return bridge_spi_set_pins(bridge_ctrl_buf[0], bridge_ctrl_buf[1], bridge_ctrl_buf[2], bridge_ctrl_buf[3]);
+        default:
+          return false;
+      }
+
+    case VENDOR_REQUEST_GET_PINS: {
+      if (stage != CONTROL_STAGE_SETUP) return true;
+      static uint8_t pins[4];
+      uint16_t len;
+      switch (request->wIndex) {
+        case BRIDGE_PROTO_UART:
+          bridge_uart_get_pins(&pins[0], &pins[1]);
+          len = 2;
+          break;
+        case BRIDGE_PROTO_I2C:
+          bridge_i2c_get_pins(&pins[0], &pins[1]);
+          len = 2;
+          break;
+        case BRIDGE_PROTO_SPI:
+          bridge_spi_get_pins(&pins[0], &pins[1], &pins[2], &pins[3]);
+          len = 4;
+          break;
+        default:
+          return false;
+      }
+      return tud_control_xfer(rhport, request, pins, len);
+    }
+
+    case VENDOR_REQUEST_SPI_CONFIG:
+      if (stage == CONTROL_STAGE_SETUP) {
+        if (request->wLength != sizeof(bridge_spi_config_t)) return false;
+        return tud_control_xfer(rhport, request, bridge_ctrl_buf, request->wLength);
+      }
+      return bridge_spi_configure((bridge_spi_config_t const *) bridge_ctrl_buf);
+
+    case VENDOR_REQUEST_SPI_XFER:
+      if (request->bmRequestType_bit.direction == TUSB_DIR_IN) {
+        if (stage != CONTROL_STAGE_SETUP) return true;
+        uint16_t len = request->wLength;
+        if (len > bridge_spi_last_rx_len()) len = bridge_spi_last_rx_len();
+        return tud_control_xfer(rhport, request, (void *) (uintptr_t) bridge_spi_last_rx(), len);
+      }
+      if (stage == CONTROL_STAGE_SETUP) {
+        if (request->wLength > sizeof(bridge_ctrl_buf)) return false;
+        return tud_control_xfer(rhport, request, bridge_ctrl_buf, request->wLength);
+      }
+      return bridge_spi_transfer(bridge_ctrl_buf, request->wLength);
+
+    case VENDOR_REQUEST_I2C_CONFIG:
+      if (stage == CONTROL_STAGE_SETUP) {
+        if (request->wLength != sizeof(bridge_i2c_config_t)) return false;
+        return tud_control_xfer(rhport, request, bridge_ctrl_buf, request->wLength);
+      }
+      return bridge_i2c_configure((bridge_i2c_config_t const *) bridge_ctrl_buf);
+
+    case VENDOR_REQUEST_I2C_WRITE:
+      if (stage == CONTROL_STAGE_SETUP) {
+        if (request->wLength > sizeof(bridge_ctrl_buf)) return false;
+        return tud_control_xfer(rhport, request, bridge_ctrl_buf, request->wLength);
+      }
+      return bridge_i2c_write((uint8_t) request->wValue, bridge_ctrl_buf, request->wLength);
+
+    case VENDOR_REQUEST_I2C_READ: {
+      if (stage != CONTROL_STAGE_SETUP) return true;
+      if (!bridge_i2c_read((uint8_t) request->wValue, request->wLength)) return false;
+      return tud_control_xfer(rhport, request, (void *) (uintptr_t) bridge_i2c_last_rx(), bridge_i2c_last_rx_len());
+    }
+
+    case VENDOR_REQUEST_UART_CONFIG:
+      if (stage == CONTROL_STAGE_SETUP) {
+        if (request->wLength != sizeof(bridge_uart_config_t)) return false;
+        return tud_control_xfer(rhport, request, bridge_ctrl_buf, request->wLength);
+      }
+      return bridge_uart_configure((bridge_uart_config_t const *) bridge_ctrl_buf);
 
     default:
       return false; // stall unknown vendor requests

@@ -12,6 +12,9 @@ pico_sdk_init()
 add_executable(rp2350_usb_vendor_device
         src/main.c
         src/usb_descriptors.c
+        src/bridge_spi.c
+        src/bridge_i2c.c
+        src/bridge_uart.c
         )
 
 target_include_directories(rp2350_usb_vendor_device PUBLIC
@@ -25,6 +28,9 @@ target_link_libraries(rp2350_usb_vendor_device PUBLIC
         pico_unique_id
         pico_rand
         hardware_adc
+        hardware_spi
+        hardware_i2c
+        hardware_uart
         tinyusb_device
         tinyusb_board
         )
