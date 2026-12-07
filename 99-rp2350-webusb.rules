@@ -1,20 +1,32 @@
 # Lets Chrome/picotool (anything using libusb/usbfs) open RP-series boards
-# without root, using TAG+="uaccess" instead of a fixed MODE/PID: this grants
-# access to whichever user is logged in at the console (via systemd-logind),
-# so any future RP2350 - running whatever PID your firmware picks, or sitting
-# in BOOTSEL/PICOBOOT mode - just works, with no new rule needed per board.
+# without root, so any future RP2350 - running whatever PID your firmware
+# picks, or sitting in BOOTSEL/PICOBOOT mode - just works, with no new rule
+# needed per board.
+#
+# Uses GROUP="plugdev"/MODE="0660" rather than TAG+="uaccess": uaccess relies
+# on systemd-logind to notice the tagged add/change event and apply an ACL to
+# the active session afterward, which has a race on some hotplug events (the
+# tag gets set but logind never applies the ACL, requiring a manual
+# `udevadm trigger` to retry). GROUP/MODE is applied synchronously by udev
+# itself as part of matching this rule, so there's no second daemon that can
+# miss the event - at the cost of granting access to the whole plugdev group
+# instead of just the active seat's session.
 #
 # Scoped to idVendor so this stays "Raspberry Pi silicon", not "all USB":
 #   - 2e8a: Raspberry Pi's bootrom vendor ID (BOOTSEL/PICOBOOT, any chip/PID)
 #   - cafe: TinyUSB's homebrew placeholder VID (what this project's firmware,
 #     and most other TinyUSB-based hobby projects, use when running)
 #
+# Requires your user to be in the `plugdev` group.
+#
 # On a plain Linux install:
 #   sudo cp 99-rp2350-webusb.rules /etc/udev/rules.d/
+#   sudo usermod -aG plugdev $USER   # then log out/in
 #   sudo udevadm control --reload-rules && sudo udevadm trigger
 #
 # On NixOS, /etc is read-only - add the two lines below to
-# services.udev.extraRules in your system configuration instead, then
-# `sudo nixos-rebuild switch`.
-SUBSYSTEMS=="usb", ATTRS{idVendor}=="2e8a", TAG+="uaccess"
-SUBSYSTEMS=="usb", ATTRS{idVendor}=="cafe", TAG+="uaccess"
+# services.udev.extraRules in your system configuration instead (and add
+# `users.groups.plugdev = {};` plus "plugdev" in your user's extraGroups),
+# then `sudo nixos-rebuild switch` and log out/in.
+SUBSYSTEMS=="usb", ATTRS{idVendor}=="2e8a", GROUP="plugdev", MODE="0660"
+SUBSYSTEMS=="usb", ATTRS{idVendor}=="cafe", GROUP="plugdev", MODE="0660"
