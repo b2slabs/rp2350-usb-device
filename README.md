@@ -13,8 +13,9 @@ Live site: https://b2slabs.github.io/rp2350-usb-device/
 
 - `firmware/` — Pico SDK + TinyUSB firmware (C); `bridge_spi.c`/`bridge_i2c.c`/`bridge_uart.c` are
   the SPI/I2C/UART bridge modules
-- `docs/` — the GitHub Pages site (served from `main` → `/docs`); `bridge.html`/`bridge.js` is the
-  SPI/I2C/UART bridge panel
+- `docs/` — the GitHub Pages site (served from `main` → `/docs`): `index.html` is a landing page
+  linking to `device.html` (temperature/random/LED, driven by `app.js`) and `bridge.html`
+  (SPI/I2C/UART, driven by `bridge.js`)
 - `flake.nix` — Nix dev shell with the ARM toolchain, CMake, and `picotool`
 - `99-rp2350-webusb.rules` — Linux udev rule so Chrome can open the device without root
 
@@ -87,9 +88,10 @@ python3 -m http.server
 ```
 
 Open `http://localhost:8000` in Chrome or Edge (WebUSB requires a Chromium-based browser, and
-either HTTPS or localhost — both GitHub Pages and this local server qualify), click **Connect to
-device**, and pick the device from the browser's picker. `bridge.html` is the SPI/I2C/UART panel;
-`index.html` links to it.
+either HTTPS or localhost — both GitHub Pages and this local server qualify). The landing page
+links to `device.html` (temperature/random/LED) and `bridge.html` (SPI/I2C/UART); each has its own
+**Connect to device** button and claims the device independently, since WebUSB connections don't
+persist across page loads.
 
 ## USB protocol
 

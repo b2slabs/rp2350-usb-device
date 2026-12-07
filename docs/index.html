@@ -5,10 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>RP2350 USB Vendor Device Demo</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
-  <style>
-    .hex { word-break: break-all; font-family: monospace; }
-    .readout { font-size: 2rem; font-weight: bold; }
-  </style>
 </head>
 <body>
 <main class="container">
@@ -19,30 +15,19 @@
     &mdash; no driver, no backend. See the
     <a href="https://github.com/b2slabs/rp2350-usb-device" target="_blank" rel="noopener">firmware source</a>.
   </p>
-  <p>
-    Also want to bit-bang SPI/I2C/UART through the board? Try the
-    <a href="bridge.html">SPI/I2C/UART bridge page</a>.
-  </p>
-
-  <button id="connect-btn">Connect to device</button>
-  <p id="status">Not connected.</p>
 
   <div class="grid">
     <article>
-      <header>Temperature</header>
-      <p class="readout"><span id="temp-value">&ndash;</span> &deg;C</p>
+      <header>Device demo</header>
+      <p>Read the on-die temperature sensor, pull bytes from the hardware RNG, and toggle the onboard LED.</p>
+      <a role="button" href="device.html">Open device demo</a>
     </article>
     <article>
-      <header>Random bytes</header>
-      <p class="hex" id="random-value">&ndash;</p>
-    </article>
-    <article>
-      <header>LED</header>
-      <p><button id="led-toggle-btn" disabled>Turn LED on</button></p>
+      <header>SPI/I2C/UART bridge</header>
+      <p>Drive external hardware through the board's SPI, I2C, and UART peripherals, right from the browser.</p>
+      <a role="button" href="bridge.html">Open bridge</a>
     </article>
   </div>
 </main>
-
-<script src="app.js"></script>
 </body>
 </html>
