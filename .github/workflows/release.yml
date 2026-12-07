@@ -1,0 +1,37 @@
+name: Build and release firmware
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repo (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+
+      - name: Build firmware
+        run: |
+          nix develop -c bash -c '
+            set -eu
+            export PICO_SDK_PATH="$(pwd)/firmware/lib/pico-sdk"
+            cd firmware
+            mkdir -p build && cd build
+            cmake -DPICO_BOARD=pico2 -DCMAKE_BUILD_TYPE=Release ..
+            cmake --build . -j"$(nproc)"
+          '
+
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: firmware/build/rp2350_usb_vendor_device.uf2
