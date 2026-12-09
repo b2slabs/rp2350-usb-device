@@ -131,12 +131,12 @@ connectBtn.addEventListener('click', () => {
 
 // ---- Tabs ----
 
-document.querySelectorAll('.protocol-nav button').forEach((tabBtn) => {
+document.querySelectorAll('.tabs button').forEach((tabBtn) => {
   tabBtn.addEventListener('click', () => {
-    document.querySelectorAll('.protocol-nav button').forEach((b) => b.setAttribute('aria-selected', 'false'));
+    document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', 'false'));
     tabBtn.setAttribute('aria-selected', 'true');
     document.querySelectorAll('.panel').forEach((p) => { p.hidden = true; });
-    document.querySelectorAll(`.panel[data-protocol="${tabBtn.dataset.tab}"]`).forEach((p) => { p.hidden = false; });
+    document.getElementById(`panel-${tabBtn.dataset.tab}`).hidden = false;
   });
 });
 
