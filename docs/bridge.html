@@ -7,12 +7,39 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
   <style>
     .hex { word-break: break-all; font-family: monospace; }
-    .tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
-    .tabs button[aria-selected="true"] { text-decoration: underline; }
     .panel[hidden] { display: none; }
     .pins-row { display: flex; gap: 1rem; flex-wrap: wrap; }
     .pins-row label { flex: 1; min-width: 6rem; }
     .log { height: 8rem; overflow-y: auto; background: var(--pico-code-background-color); padding: 0.5rem; font-family: monospace; font-size: 0.85rem; white-space: pre-wrap; }
+
+    .bridge-layout { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: 2rem; align-items: start; }
+    .side-nav { display: flex; flex-direction: column; }
+    .protocol-nav { display: flex; flex-direction: column; gap: 0.15rem; }
+    .protocol-nav button {
+      background: none; border: none; cursor: pointer; display: flex; align-items: center; gap: 0.55rem;
+      font: inherit; font-size: 0.9rem; padding: 0.5rem 0.65rem; border-radius: var(--pico-border-radius);
+      color: var(--pico-muted-color); text-align: left; width: 100%;
+    }
+    .protocol-nav button .dot { width: 0.4rem; height: 0.4rem; border-radius: 999px; background: var(--pico-muted-border-color); flex-shrink: 0; }
+    /* --pico-color itself (not just the color property) gets locally
+       reassigned to --pico-primary-inverse by Pico's own base button rule,
+       so referencing var(--pico-color) here would resolve to that
+       button-scoped white instead of the page's text color. --pico-contrast
+       isn't rescoped that way, so it stays legible. */
+    .protocol-nav button[aria-selected="true"] { background: var(--pico-card-sectioning-background-color); color: var(--pico-contrast); font-weight: 700; }
+    .protocol-nav button[aria-selected="true"] .dot { background: var(--pico-primary-background); }
+    .protocol-nav button:focus-visible { outline: 2px solid var(--pico-primary-focus); outline-offset: 2px; }
+    .side-nav-foot { border-top: 1px solid var(--pico-muted-border-color); padding-top: 0.9rem; margin-top: 0.9rem; }
+    .side-nav-foot #connect-btn { font-size: 0.85rem; padding: 0.5rem 0.75rem; margin: 0; }
+    .main-col .panel button { width: auto; font-size: 0.85rem; padding: 0.5rem 1.1rem; }
+    .side-nav-foot #status { font-size: 0.82rem; color: var(--pico-muted-color); margin: 0.5rem 0 0; }
+
+    @media (max-width: 900px) {
+      .bridge-layout { grid-template-columns: 1fr; }
+      .protocol-nav { flex-direction: row; }
+      .side-nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+      .side-nav-foot { border-top: none; margin-top: 0; padding-top: 0; flex-direction: row; }
+    }
   </style>
 </head>
 <body>
@@ -22,15 +49,20 @@
     <a href="index.html">&larr; Back to home</a>
   </p>
 
-  <button id="connect-btn">Connect to device</button>
-  <p id="status">Not connected.</p>
+  <div class="bridge-layout">
+    <nav class="side-nav">
+      <div class="protocol-nav" role="tablist">
+        <button data-tab="spi" aria-selected="true"><span class="dot"></span>SPI</button>
+        <button data-tab="i2c"><span class="dot"></span>I2C</button>
+        <button data-tab="uart"><span class="dot"></span>UART</button>
+      </div>
+      <div class="side-nav-foot">
+        <button id="connect-btn">Connect to device</button>
+        <p id="status">Not connected.</p>
+      </div>
+    </nav>
 
-  <div class="tabs" role="tablist">
-    <button data-tab="spi" aria-selected="true">SPI</button>
-    <button data-tab="i2c">I2C</button>
-    <button data-tab="uart">UART</button>
-  </div>
-
+    <div class="main-col">
   <section class="panel" id="panel-spi">
     <article>
       <header>Pins (SPI1) &amp; config</header>
@@ -123,6 +155,8 @@
       <button id="uart-clear-log-btn">Clear log</button>
     </article>
   </section>
+    </div>
+  </div>
 </main>
 
 <script src="usb-connect.js"></script>

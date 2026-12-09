@@ -131,9 +131,9 @@ connectBtn.addEventListener('click', () => {
 
 // ---- Tabs ----
 
-document.querySelectorAll('.tabs button').forEach((tabBtn) => {
+document.querySelectorAll('.protocol-nav button').forEach((tabBtn) => {
   tabBtn.addEventListener('click', () => {
-    document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', 'false'));
+    document.querySelectorAll('.protocol-nav button').forEach((b) => b.setAttribute('aria-selected', 'false'));
     tabBtn.setAttribute('aria-selected', 'true');
     document.querySelectorAll('.panel').forEach((p) => { p.hidden = true; });
     document.getElementById(`panel-${tabBtn.dataset.tab}`).hidden = false;
