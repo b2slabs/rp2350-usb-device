@@ -12,7 +12,7 @@
     .panel[hidden] { display: none; }
     .pins-row { display: flex; gap: 1rem; flex-wrap: wrap; }
     .pins-row label { flex: 1; min-width: 6rem; }
-    .log { height: 8rem; overflow-y: auto; background: var(--pico-code-background-color); padding: 0.5rem; font-family: monospace; font-size: 0.85rem; }
+    .log { height: 8rem; overflow-y: auto; background: var(--pico-code-background-color); padding: 0.5rem; font-family: monospace; font-size: 0.85rem; white-space: pre-wrap; }
   </style>
 </head>
 <body>
@@ -119,7 +119,7 @@
       <label>Text to send <input type="text" id="uart-send-text" value="hello"></label>
       <button id="uart-send-btn" disabled>Send</button>
       <p>Received:</p>
-      <div id="uart-log"></div>
+      <div class="log" id="uart-log"></div>
       <button id="uart-clear-log-btn">Clear log</button>
     </article>
   </section>

@@ -24,13 +24,37 @@ function rp2350HasFreshConnectCache() {
   return Date.now() - Number(raw) < RP2350_CONNECT_CACHE_MS;
 }
 
-async function rp2350OpenAndClaim(device) {
+async function rp2350OpenAndClaimOnce(device) {
   await device.open();
   if (device.configuration === null) {
     await device.selectConfiguration(1);
   }
   await device.claimInterface(0);
 }
+
+// Browsers don't reliably release a claimed interface just because the
+// previous document navigated away or reloaded without calling
+// device.close() first - so claimInterface() here can fail with "Unable to
+// claim interface" against our own abandoned session. Closing and
+// reopening forces the browser to drop that stale claim so this attempt
+// can succeed.
+async function rp2350OpenAndClaim(device) {
+  try {
+    await rp2350OpenAndClaimOnce(device);
+  } catch (err) {
+    await device.close();
+    await rp2350OpenAndClaimOnce(device);
+  }
+}
+
+// Best-effort: release the device before this document goes away so the
+// next page load's claimInterface() doesn't have to fall back to the
+// close+reopen retry above.
+window.addEventListener('pagehide', () => {
+  if (window.rp2350ActiveDevice && window.rp2350ActiveDevice.opened) {
+    window.rp2350ActiveDevice.close().catch(() => {});
+  }
+});
 
 // Silently reopens a previously-authorized device if we're within the
 // 8-hour cache window. Returns the opened device, or null if there's

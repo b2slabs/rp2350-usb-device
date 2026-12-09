@@ -29,6 +29,7 @@ function setStatus(text) {
 }
 
 function onConnected() {
+  window.rp2350ActiveDevice = device;
   setStatus(`Connected to ${device.productName || 'device'}.`);
   connectBtn.textContent = 'Disconnect';
   ledToggleBtn.disabled = false;
@@ -58,6 +59,7 @@ async function connect() {
 
 async function disconnect() {
   rp2350ClearConnected();
+  window.rp2350ActiveDevice = null;
   if (pollTimer) {
     clearInterval(pollTimer);
     pollTimer = null;

@@ -66,6 +66,7 @@ function setControlsEnabled(enabled) {
 }
 
 function onConnected() {
+  window.rp2350ActiveDevice = device;
   setStatus(`Connected to ${device.productName || 'device'}.`);
   connectBtn.textContent = 'Disconnect';
   setControlsEnabled(true);
@@ -94,6 +95,7 @@ async function connect() {
 
 async function disconnect() {
   rp2350ClearConnected();
+  window.rp2350ActiveDevice = null;
   if (uartPollTimer) {
     clearInterval(uartPollTimer);
     uartPollTimer = null;
