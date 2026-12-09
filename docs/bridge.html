@@ -13,6 +13,16 @@
     .pins-row { display: flex; gap: 1rem; flex-wrap: wrap; }
     .pins-row label { flex: 1; min-width: 6rem; }
     .log { height: 8rem; overflow-y: auto; background: var(--pico-code-background-color); padding: 0.5rem; font-family: monospace; font-size: 0.85rem; white-space: pre-wrap; }
+
+    .bridge-layout { display: grid; grid-template-columns: 8rem minmax(0, 1fr) 20rem; gap: 2rem; align-items: start; }
+    .protocol-nav { display: flex; flex-direction: column; gap: 0.5rem; }
+    .protocol-nav button[aria-selected="true"] { text-decoration: underline; }
+    .config-col .tabs { margin-bottom: 0.75rem; }
+    .config-col .tabs button { cursor: default; text-decoration: underline; }
+    @media (max-width: 900px) {
+      .bridge-layout { grid-template-columns: 1fr; }
+      .protocol-nav { flex-direction: row; }
+    }
   </style>
 </head>
 <body>
@@ -25,104 +35,121 @@
   <button id="connect-btn">Connect to device</button>
   <p id="status">Not connected.</p>
 
-  <div class="tabs" role="tablist">
-    <button data-tab="spi" aria-selected="true">SPI</button>
-    <button data-tab="i2c">I2C</button>
-    <button data-tab="uart">UART</button>
+  <div class="bridge-layout">
+    <nav class="protocol-nav" role="tablist">
+      <button data-tab="spi" aria-selected="true">SPI</button>
+      <button data-tab="i2c">I2C</button>
+      <button data-tab="uart">UART</button>
+    </nav>
+
+    <div class="main-col">
+      <section class="panel" data-protocol="spi">
+        <article>
+          <header>Transfer (full-duplex)</header>
+          <label>TX bytes (hex, space-separated) <input type="text" id="spi-tx" value="01 02 03"></label>
+          <button id="spi-xfer-btn" disabled>Transfer</button>
+          <p>Log:</p>
+          <div class="log" id="spi-log"></div>
+          <button id="spi-clear-log-btn">Clear log</button>
+        </article>
+      </section>
+
+      <section class="panel" data-protocol="i2c" hidden>
+        <article>
+          <header>Write</header>
+          <div class="pins-row">
+            <label>Address (hex) <input type="text" id="i2c-write-addr" value="50"></label>
+            <label>Bytes (hex) <input type="text" id="i2c-write-data" value="00 FF"></label>
+          </div>
+          <button id="i2c-write-btn" disabled>Write</button>
+        </article>
+        <article>
+          <header>Read</header>
+          <div class="pins-row">
+            <label>Address (hex) <input type="text" id="i2c-read-addr" value="50"></label>
+            <label>Length <input type="number" id="i2c-read-len" value="4"></label>
+          </div>
+          <button id="i2c-read-btn" disabled>Read</button>
+        </article>
+        <article>
+          <header>Log</header>
+          <div class="log" id="i2c-log"></div>
+          <button id="i2c-clear-log-btn">Clear log</button>
+        </article>
+      </section>
+
+      <section class="panel" data-protocol="uart" hidden>
+        <article>
+          <header>Send / receive</header>
+          <label>Text to send <input type="text" id="uart-send-text" value="hello"></label>
+          <button id="uart-send-btn" disabled>Send</button>
+          <p>Received:</p>
+          <div class="log" id="uart-log"></div>
+          <button id="uart-clear-log-btn">Clear log</button>
+        </article>
+      </section>
+    </div>
+
+    <aside class="config-col">
+      <div class="tabs" role="tablist"><button aria-selected="true" tabindex="-1">Pins &amp; config</button></div>
+
+      <section class="panel" data-protocol="spi">
+        <article>
+          <header>Pins (SPI1)</header>
+          <div class="pins-row">
+            <label>MISO <input type="number" id="spi-miso" value="8"></label>
+            <label>CS <input type="number" id="spi-cs" value="9"></label>
+            <label>SCK <input type="number" id="spi-sck" value="10"></label>
+            <label>MOSI <input type="number" id="spi-mosi" value="11"></label>
+          </div>
+          <div class="pins-row">
+            <label>Baud (Hz) <input type="number" id="spi-baud" value="1000000"></label>
+            <label>CPOL <select id="spi-cpol"><option>0</option><option>1</option></select></label>
+            <label>CPHA <select id="spi-cpha"><option>0</option><option>1</option></select></label>
+            <label>Bits <input type="number" id="spi-bits" value="8"></label>
+          </div>
+          <button id="spi-save-btn" disabled>Save</button>
+        </article>
+      </section>
+
+      <section class="panel" data-protocol="i2c" hidden>
+        <article>
+          <header>Pins (I2C1)</header>
+          <div class="pins-row">
+            <label>SDA <input type="number" id="i2c-sda" value="2"></label>
+            <label>SCL <input type="number" id="i2c-scl" value="3"></label>
+          </div>
+          <div class="pins-row">
+            <label>Baud (Hz) <input type="number" id="i2c-baud" value="100000"></label>
+          </div>
+          <button id="i2c-save-btn" disabled>Save</button>
+        </article>
+      </section>
+
+      <section class="panel" data-protocol="uart" hidden>
+        <article>
+          <header>Pins (UART0/UART1)</header>
+          <div class="pins-row">
+            <label>TX <input type="number" id="uart-tx" value="0"></label>
+            <label>RX <input type="number" id="uart-rx" value="1"></label>
+          </div>
+          <div class="pins-row">
+            <label>Baud <input type="number" id="uart-baud" value="115200"></label>
+            <label>Data bits <input type="number" id="uart-data-bits" value="8"></label>
+            <label>Stop bits <input type="number" id="uart-stop-bits" value="1"></label>
+            <label>Parity
+              <select id="uart-parity">
+                <option value="0">None</option>
+                <option value="1">Odd</option>
+                <option value="2">Even</option>
+              </select>
+            </label>
+          </div>
+          <button id="uart-save-btn" disabled>Save</button>
+        </article>
+      </section>
+    </aside>
   </div>
-
-  <section class="panel" id="panel-spi">
-    <article>
-      <header>Pins (SPI1) &amp; config</header>
-      <div class="pins-row">
-        <label>MISO <input type="number" id="spi-miso" value="8"></label>
-        <label>CS <input type="number" id="spi-cs" value="9"></label>
-        <label>SCK <input type="number" id="spi-sck" value="10"></label>
-        <label>MOSI <input type="number" id="spi-mosi" value="11"></label>
-      </div>
-      <div class="pins-row">
-        <label>Baud (Hz) <input type="number" id="spi-baud" value="1000000"></label>
-        <label>CPOL <select id="spi-cpol"><option>0</option><option>1</option></select></label>
-        <label>CPHA <select id="spi-cpha"><option>0</option><option>1</option></select></label>
-        <label>Bits <input type="number" id="spi-bits" value="8"></label>
-      </div>
-      <button id="spi-save-btn" disabled>Save</button>
-    </article>
-    <article>
-      <header>Transfer (full-duplex)</header>
-      <label>TX bytes (hex, space-separated) <input type="text" id="spi-tx" value="01 02 03"></label>
-      <button id="spi-xfer-btn" disabled>Transfer</button>
-      <p>Log:</p>
-      <div class="log" id="spi-log"></div>
-      <button id="spi-clear-log-btn">Clear log</button>
-    </article>
-  </section>
-
-  <section class="panel" id="panel-i2c" hidden>
-    <article>
-      <header>Pins (I2C1) &amp; config</header>
-      <div class="pins-row">
-        <label>SDA <input type="number" id="i2c-sda" value="2"></label>
-        <label>SCL <input type="number" id="i2c-scl" value="3"></label>
-      </div>
-      <div class="pins-row">
-        <label>Baud (Hz) <input type="number" id="i2c-baud" value="100000"></label>
-      </div>
-      <button id="i2c-save-btn" disabled>Save</button>
-    </article>
-    <article>
-      <header>Write</header>
-      <div class="pins-row">
-        <label>Address (hex) <input type="text" id="i2c-write-addr" value="50"></label>
-        <label>Bytes (hex) <input type="text" id="i2c-write-data" value="00 FF"></label>
-      </div>
-      <button id="i2c-write-btn" disabled>Write</button>
-    </article>
-    <article>
-      <header>Read</header>
-      <div class="pins-row">
-        <label>Address (hex) <input type="text" id="i2c-read-addr" value="50"></label>
-        <label>Length <input type="number" id="i2c-read-len" value="4"></label>
-      </div>
-      <button id="i2c-read-btn" disabled>Read</button>
-    </article>
-    <article>
-      <header>Log</header>
-      <div class="log" id="i2c-log"></div>
-      <button id="i2c-clear-log-btn">Clear log</button>
-    </article>
-  </section>
-
-  <section class="panel" id="panel-uart" hidden>
-    <article>
-      <header>Pins (UART0/UART1) &amp; config</header>
-      <div class="pins-row">
-        <label>TX <input type="number" id="uart-tx" value="0"></label>
-        <label>RX <input type="number" id="uart-rx" value="1"></label>
-      </div>
-      <div class="pins-row">
-        <label>Baud <input type="number" id="uart-baud" value="115200"></label>
-        <label>Data bits <input type="number" id="uart-data-bits" value="8"></label>
-        <label>Stop bits <input type="number" id="uart-stop-bits" value="1"></label>
-        <label>Parity
-          <select id="uart-parity">
-            <option value="0">None</option>
-            <option value="1">Odd</option>
-            <option value="2">Even</option>
-          </select>
-        </label>
-      </div>
-      <button id="uart-save-btn" disabled>Save</button>
-    </article>
-    <article>
-      <header>Send / receive</header>
-      <label>Text to send <input type="text" id="uart-send-text" value="hello"></label>
-      <button id="uart-send-btn" disabled>Send</button>
-      <p>Received:</p>
-      <div class="log" id="uart-log"></div>
-      <button id="uart-clear-log-btn">Clear log</button>
-    </article>
-  </section>
 </main>
 
 <script src="usb-connect.js"></script>
