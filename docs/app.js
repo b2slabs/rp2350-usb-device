@@ -28,6 +28,15 @@ function setStatus(text) {
   statusEl.textContent = text;
 }
 
+function onConnected() {
+  setStatus(`Connected to ${device.productName || 'device'}.`);
+  connectBtn.textContent = 'Disconnect';
+  ledToggleBtn.disabled = false;
+
+  pollTimer = setInterval(pollDevice, POLL_INTERVAL_MS);
+  pollDevice();
+}
+
 async function connect() {
   if (!('usb' in navigator)) {
     setStatus('WebUSB is not available in this browser. Use Chrome or Edge.');
@@ -39,24 +48,16 @@ async function connect() {
       filters: [{ vendorId: USB_VENDOR_ID, productId: USB_PRODUCT_ID }],
     });
 
-    await device.open();
-    if (device.configuration === null) {
-      await device.selectConfiguration(1);
-    }
-    await device.claimInterface(0);
-
-    setStatus(`Connected to ${device.productName || 'device'}.`);
-    connectBtn.textContent = 'Disconnect';
-    ledToggleBtn.disabled = false;
-
-    pollTimer = setInterval(pollDevice, POLL_INTERVAL_MS);
-    pollDevice();
+    await rp2350OpenAndClaim(device);
+    rp2350MarkConnected();
+    onConnected();
   } catch (err) {
     setStatus(`Connection failed: ${err.message}`);
   }
 }
 
 async function disconnect() {
+  rp2350ClearConnected();
   if (pollTimer) {
     clearInterval(pollTimer);
     pollTimer = null;
@@ -77,6 +78,14 @@ async function disconnect() {
   ledOn = false;
   ledToggleBtn.textContent = 'Turn LED on';
 }
+
+(async function tryRestoreConnection() {
+  const restored = await rp2350TryAutoConnect(USB_VENDOR_ID, USB_PRODUCT_ID);
+  if (restored) {
+    device = restored;
+    onConnected();
+  }
+})();
 
 async function pollDevice() {
   if (!device) return;

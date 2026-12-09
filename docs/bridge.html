@@ -12,7 +12,7 @@
     .panel[hidden] { display: none; }
     .pins-row { display: flex; gap: 1rem; flex-wrap: wrap; }
     .pins-row label { flex: 1; min-width: 6rem; }
-    #uart-log { height: 8rem; overflow-y: auto; background: var(--pico-code-background-color); padding: 0.5rem; }
+    .log { height: 8rem; overflow-y: auto; background: var(--pico-code-background-color); padding: 0.5rem; font-family: monospace; font-size: 0.85rem; }
   </style>
 </head>
 <body>
@@ -33,48 +33,42 @@
 
   <section class="panel" id="panel-spi">
     <article>
-      <header>Pins (SPI1)</header>
+      <header>Pins (SPI1) &amp; config</header>
       <div class="pins-row">
         <label>MISO <input type="number" id="spi-miso" value="8"></label>
         <label>CS <input type="number" id="spi-cs" value="9"></label>
         <label>SCK <input type="number" id="spi-sck" value="10"></label>
         <label>MOSI <input type="number" id="spi-mosi" value="11"></label>
       </div>
-      <button id="spi-set-pins-btn" disabled>Set pins</button>
-    </article>
-    <article>
-      <header>Config</header>
       <div class="pins-row">
         <label>Baud (Hz) <input type="number" id="spi-baud" value="1000000"></label>
         <label>CPOL <select id="spi-cpol"><option>0</option><option>1</option></select></label>
         <label>CPHA <select id="spi-cpha"><option>0</option><option>1</option></select></label>
         <label>Bits <input type="number" id="spi-bits" value="8"></label>
       </div>
-      <button id="spi-config-btn" disabled>Configure</button>
+      <button id="spi-save-btn" disabled>Save</button>
     </article>
     <article>
       <header>Transfer (full-duplex)</header>
       <label>TX bytes (hex, space-separated) <input type="text" id="spi-tx" value="01 02 03"></label>
       <button id="spi-xfer-btn" disabled>Transfer</button>
-      <p>RX: <span class="hex" id="spi-rx">&ndash;</span></p>
+      <p>Log:</p>
+      <div class="log" id="spi-log"></div>
+      <button id="spi-clear-log-btn">Clear log</button>
     </article>
   </section>
 
   <section class="panel" id="panel-i2c" hidden>
     <article>
-      <header>Pins (I2C1)</header>
+      <header>Pins (I2C1) &amp; config</header>
       <div class="pins-row">
         <label>SDA <input type="number" id="i2c-sda" value="2"></label>
         <label>SCL <input type="number" id="i2c-scl" value="3"></label>
       </div>
-      <button id="i2c-set-pins-btn" disabled>Set pins</button>
-    </article>
-    <article>
-      <header>Config</header>
       <div class="pins-row">
         <label>Baud (Hz) <input type="number" id="i2c-baud" value="100000"></label>
       </div>
-      <button id="i2c-config-btn" disabled>Configure</button>
+      <button id="i2c-save-btn" disabled>Save</button>
     </article>
     <article>
       <header>Write</header>
@@ -91,21 +85,21 @@
         <label>Length <input type="number" id="i2c-read-len" value="4"></label>
       </div>
       <button id="i2c-read-btn" disabled>Read</button>
-      <p>RX: <span class="hex" id="i2c-rx">&ndash;</span></p>
+    </article>
+    <article>
+      <header>Log</header>
+      <div class="log" id="i2c-log"></div>
+      <button id="i2c-clear-log-btn">Clear log</button>
     </article>
   </section>
 
   <section class="panel" id="panel-uart" hidden>
     <article>
-      <header>Pins (UART0/UART1)</header>
+      <header>Pins (UART0/UART1) &amp; config</header>
       <div class="pins-row">
         <label>TX <input type="number" id="uart-tx" value="0"></label>
         <label>RX <input type="number" id="uart-rx" value="1"></label>
       </div>
-      <button id="uart-set-pins-btn" disabled>Set pins</button>
-    </article>
-    <article>
-      <header>Config</header>
       <div class="pins-row">
         <label>Baud <input type="number" id="uart-baud" value="115200"></label>
         <label>Data bits <input type="number" id="uart-data-bits" value="8"></label>
@@ -118,7 +112,7 @@
           </select>
         </label>
       </div>
-      <button id="uart-config-btn" disabled>Configure</button>
+      <button id="uart-save-btn" disabled>Save</button>
     </article>
     <article>
       <header>Send / receive</header>
@@ -131,6 +125,7 @@
   </section>
 </main>
 
+<script src="usb-connect.js"></script>
 <script src="bridge.js"></script>
 </body>
 </html>
